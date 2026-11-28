@@ -18,6 +18,7 @@ const metric = (id, value, unit) => {
 const storageKey = "heliofield.workspace.v1";
 const referenceDate = "2025-08-14";
 const historyPageSize = 5;
+let comparisons = [];
 let reference, archive, settings, day, rainDay = null, chartMode = "energy", page = 0;
 let workspace = { source: "reference", profiles: { reference: { ...defaults } }, selected: {}, farm: null, filename: "" };
 let draftSource, draftData, draftName, draftProfiles, fileSequence = 0, importing = false;
@@ -57,6 +58,17 @@ function rebuild(preferredDate) {
   const source = workspace.source;
   settings = workspace.profiles[source];
   archive = replay(source === "reference" ? reference : workspace.farm, settings, source);
+  const data = source === "farm" ? workspace.farm : reference;
+  const adaptive = source === "farm" ? replay(data, settings) : archive;
+  const fixed = source === "reference" ? { ...data, rows: data.rows.map((row, i) =>
+    [...row.slice(0, 4), Number(i > 0 && i % (60 * 24) === 0)]) } : null;
+  const comparator = fixed ? replay(fixed, settings, "farm") : archive;
+  comparisons = adaptive.records.slice(7, -1).map((r, i) => {
+    const b = comparator.records[i + 7];
+    const cost = (r.washCount - b.washCount) * settings.washCost;
+    return [r.date, r.actualKwh, b.actualKwh, r.washCount, b.washCount, cost,
+      (r.actualKwh - b.actualKwh) * settings.tariff - cost];
+  });
   const preferred = archive.dates.indexOf(preferredDate || workspace.selected[source]);
   const fallback = source === "reference" ? archive.dates.indexOf(referenceDate) : archive.maxDay;
   day = preferred >= archive.minDay && preferred <= archive.maxDay ? preferred : fallback;
@@ -92,7 +104,19 @@ function renderDay() {
   text("chart-range", settings.horizon + "-day horizon");
   renderScenario();
   renderHistory();
+  const completed = comparisons.slice(0, day - archive.minDay);
+  const comparator = workspace.source === "farm" ? "your logged washes" : "washing every 60 days";
+  const advantage = completed.reduce((sum, r) => sum + r[6], 0);
+  text("policy-result", completed.length ? signed(advantage, 2) + " AED modeled net difference against " +
+    comparator + " across " + completed.length + " completed days after warm-up. Includes cleaning costs and excludes software fees." :
+    "Seven days establish the initial conditions. Additional completed days are needed to compare schedules.");
+  $("policy-export").disabled = !completed.length;
 }
+$("policy-export").onclick = () => {
+  const baseline = workspace.source === "farm" ? "logged" : "fixed60";
+  const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED"];
+  download("policy-comparison-" + currentRecord().date + ".csv", makeCsv([header, ...comparisons.slice(0, day - archive.minDay)]));
+};
 
 function renderScenario() {
   const record = currentRecord(), result = currentCase();

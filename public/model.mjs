@@ -93,7 +93,7 @@ export function replay(dataset, settings, source = "reference") {
     const first = day * 24;
     const date = new Date(startTime + day * 86400000).toISOString().slice(0, 10);
     dates.push(date);
-    const record = { date, mass, loss: 1 - soilingRatio(mass), washed: false, actualKwh: null };
+    const record = { date, mass, loss: 1 - soilingRatio(mass), washed: false, washCount: 0, actualKwh: null };
     if (day >= 7) {
       Object.assign(record, forecast(mass, pastProfile(first, rows, deposits), settings));
       record.dry = assess(record, settings);
@@ -102,13 +102,13 @@ export function replay(dataset, settings, source = "reference") {
     if (day === days) break; // the next issue time is available after the last complete day
     if (source === "reference" && record.dry?.clean) {
       mass *= 1 - settings.washRemoval / 100;
-      record.washed = true;
+      record.washed = true; record.washCount++;
     }
     record.actualKwh = 0;
     for (let i = first; i < first + 24; i++) {
-      if (source === "farm" && rows[i][4] === 1) {
+      if ((source === "farm" || day < 7) && rows[i][4] === 1) {
         mass *= 1 - settings.washRemoval / 100;
-        record.washed = true;
+        record.washed = true; record.washCount++;
       }
       rollingRain += rows[i][3] - (i >= 24 ? rows[i - 24][3] : 0);
       mass = rollingRain + 1e-9 >= settings.rainThreshold ? 0 : mass + deposits[i];
