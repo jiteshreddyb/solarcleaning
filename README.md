@@ -1,4 +1,4 @@
-# Heliofield
+# solarcleaning.info
 
 Single-page PV cleaning decision support. The application calculates in the browser. Imported farm data stays on the operator’s device.
 

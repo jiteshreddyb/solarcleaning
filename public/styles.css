@@ -229,3 +229,13 @@ dialog::backdrop{background:#14281e80;backdrop-filter:blur(3px)}
 .farm-review details { padding: 12px 0; border-top: 1px solid #dce4df; }
 .farm-review summary { cursor: pointer; font-weight: 600; }
 .farm-review p { margin: 8px 0 0; max-width: 82ch; line-height: 1.6; }
+
+main > [hidden] { display: none !important; }
+#comparison table { margin: 20px 0; width: 100%; }
+#comparison tbody th { text-align: left; white-space: normal; }
+#comparison .button { margin-top: 14px; }
+@media(max-width: 760px) {
+  .bar-inner { flex-wrap: wrap; height: auto; padding: 8px 0; }
+  .bar-inner .primary-nav { display: flex; order: 3; width: 100%; justify-content: space-between; }
+  .settings-button { margin-left: auto; }
+}

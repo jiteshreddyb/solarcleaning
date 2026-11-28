@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12372c">
   <meta name="description" content="Evaluate a solar array wash against waiting, using recoverable DC current, clipped AC energy, wash cost and rain timing.">
-  <title>Heliofield · Cleaning operations</title>
+  <title>solarcleaning.info · Cleaning operations</title>
   <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,14 +16,14 @@
   <a class="skip" href="#main">Skip to overview</a>
   <header class="app-bar">
     <div class="bar-inner">
-      <a class="brand" href="#overview" aria-label="Heliofield overview">
+      <a class="brand" href="#overview" aria-label="solarcleaning.info overview">
         <img src="./assets/mark.svg" width="34" height="34" alt="">
-        <span>Heliofield</span>
+        <span>solarcleaning.info</span>
       </a>
       <nav class="primary-nav" aria-label="Workspace">
         <a href="#overview" class="nav-active" id="overview-nav">Overview</a>
         <a href="#history" id="history-nav">Decision history</a>
-        <button type="button" data-open="method">Method</button>
+        <a href="#comparison" id="comparison-nav">Comparison</a>
       </nav>
       <button type="button" class="button settings-button" data-open="settings"><i data-icon="sliders"></i>Farm settings</button>
     </div>
@@ -120,13 +120,19 @@
     </section>
     <section class="panel farm-review" aria-labelledby="review-heading">
       <h2 id="review-heading">Would this pay for itself on my farm?</h2>
-      <h3>Schedule performance through the previous day</h3><p id="policy-result"></p><button id="policy-export" type="button" class="button">Export daily comparison</button><details open><summary>How much could I spend on this wash?</summary><p id="wash-ceiling" aria-live="polite"></p></details>
+      <details open><summary>How much could I spend on this wash?</summary><p id="wash-ceiling" aria-live="polite"></p></details>
       <details><summary>How did it compare with scheduled cleaning?</summary><p>In the simulated 2025 Dubai reference case, the daily rule called for five washes. Washing every 60 days called for six. After wash costs, the daily rule earned AED 12,509 more over the year. A 64-day interval selected after seeing the year came within AED 1,943 of the daily rule with the same five washes. These figures use the original study assumptions and exclude software fees.</p></details>
       <details><summary>What could reverse today's recommendation?</summary><p>Try an earlier effective rain in Rain sensitivity, then review the net value again. In Farm settings, enter the tariff you actually receive and the full crew, water and equipment cost. Include lost generation during cleaning as a cost if it applies. The outlook repeats the last seven days of conditions. An unexpected dust storm or a partial rain wash can change the outcome.</p></details>
       <details><summary>What evidence would justify buying it?</summary><p>Run a pilot alongside your existing schedule. Save each decision before the crew acts. Compare matched blocks with similar exposure, record wash dates and rain, and compare metered AC energy over the same period after accounting for block size and outages. Value the energy difference at your tariff and subtract the difference in cleaning costs. Buy if the measured advantage consistently covers the software fee and operating effort.</p><p>Export decisions for the audit. Each row in Decision history forecasts a multi-day window. Adding overlapping forecasts would count some days twice.</p></details>
       <details><summary>Who sees our data and who authorizes a wash?</summary><p>The dashboard processes imported CSVs in your browser. Export decision evidence before clearing browser storage. The farm operator reviews the recommendation and authorizes the crew.</p></details>
     </section>
-    <footer><span class="footer-brand"><img src="./assets/mark.svg" width="19" height="19" alt="">Heliofield</span><span class="footer-note">PV cleaning decision support</span><button data-open="method" type="button"><i data-icon="book"></i>Model notes &amp; sources</button></footer>
+    <section id="comparison" class="panel farm-review" hidden aria-labelledby="comparison-title">
+      <h1 id="comparison-title">Cleaning schedule comparison</h1>
+      <p id="comparison-period"></p>
+      <div class="table-scroll"><table><thead><tr><th>Modeled outcome</th><th>Adaptive schedule</th><th id="baseline-name">Baseline schedule</th></tr></thead><tbody id="comparison-body"></tbody></table></div>
+      <p id="policy-result"></p><button id="policy-export" type="button" class="button">Export daily comparison</button>
+    </section>
+    <footer><span class="footer-brand"><img src="./assets/mark.svg" width="19" height="19" alt="">solarcleaning.info</span><span class="footer-note">PV cleaning decision support</span><button data-open="method" type="button"><i data-icon="book"></i>Model notes &amp; sources</button></footer>
   </main>
   <p class="sr-only" id="announce" aria-live="polite"></p>
   <div id="toast" class="toast" role="status" hidden></div>

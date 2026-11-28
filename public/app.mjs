@@ -104,18 +104,27 @@ function renderDay() {
   text("chart-range", settings.horizon + "-day horizon");
   renderScenario();
   renderHistory();
-  const completed = comparisons.slice(0, day - archive.minDay);
+  const completed = comparisons;
   const comparator = workspace.source === "farm" ? "your logged washes" : "washing every 60 days";
   const advantage = completed.reduce((sum, r) => sum + r[6], 0);
   text("policy-result", completed.length ? signed(advantage, 2) + " AED modeled net difference against " +
     comparator + " across " + completed.length + " completed days after warm-up. Includes cleaning costs and excludes software fees." :
     "Seven days establish the initial conditions. Additional completed days are needed to compare schedules.");
+  text("baseline-name", workspace.source === "farm" ? "Logged washes" : "Every 60 days");
+  text("comparison-period", settings.name + (completed.length ? " · " + formatDate(completed[0][0]) + " to " + formatDate(completed.at(-1)[0]) : " · Awaiting completed days"));
+  const sum = index => completed.reduce((total, row) => total + row[index], 0);
+  const energy = [sum(1), sum(2)], washes = [sum(3), sum(4)];
+  const costs = washes.map(n => n * settings.washCost);
+  const metrics = [["AC generation (kWh)", ...energy], ["Washes", ...washes],
+    ["Cleaning spend (AED)", ...costs], ["Electricity value less cleaning spend (AED)", ...energy.map((n,i) => n * settings.tariff - costs[i])]];
+  $("comparison-body").innerHTML = metrics.map(([label,a,b]) => "<tr><th>" + label + "</th><td>" +
+    (completed.length ? number(a,Number.isInteger(a)?0:2) : "—") + "</td><td>" + (completed.length ? number(b,Number.isInteger(b)?0:2) : "—") + "</td></tr>").join("");
   $("policy-export").disabled = !completed.length;
 }
 $("policy-export").onclick = () => {
   const baseline = workspace.source === "farm" ? "logged" : "fixed60";
   const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED"];
-  download("policy-comparison-" + currentRecord().date + ".csv", makeCsv([header, ...comparisons.slice(0, day - archive.minDay)]));
+  download("policy-comparison-" + currentRecord().date + ".csv", makeCsv([header, ...comparisons]));
 };
 
 function renderScenario() {
@@ -210,7 +219,7 @@ function exportHistory() {
   for (const r of historyRows()) rows.push([settings.name, workspace.source, r.date, r.dry.clean ? "CLEAN" : "WAIT",
     r.loss * 100, r.amps, settings.voltage, r.dry.energy, r.dry.net, settings.horizon, settings.tariff, settings.washCost,
     r.actualKwh === null ? "" : Number(r.washed), workspace.source === "reference" ? "simulated dry policy" : "imported wash log"]);
-  download("heliofield-history-" + currentRecord().date + ".csv", makeCsv(rows));
+  download("solarcleaning-history-" + currentRecord().date + ".csv", makeCsv(rows));
 }
 
 function exportDecision() {
@@ -226,7 +235,7 @@ function exportDecision() {
     const kwh = r.cumulative[Math.min(d, result.dryDays)];
     return [...context, d, kwh, kwh * settings.tariff, kwh * settings.tariff - settings.washCost];
   });
-  download("heliofield-decision-" + r.date + ".csv", makeCsv([head, ...rows]));
+  download("solarcleaning-decision-" + r.date + ".csv", makeCsv([head, ...rows]));
 }
 
 function populateDecision(focusKey) {
@@ -407,14 +416,25 @@ $("show-schema").onclick = () => {
   $("show-schema").setAttribute("aria-expanded", String(!$("schema").hidden));
 };
 $("farm-csv").onchange = importFile;
-$("get-template").onclick = () => download("heliofield-example-hourly.csv", templateCsv(reference));
+$("get-template").onclick = () => download("solarcleaning-example-hourly.csv", templateCsv(reference));
 form.addEventListener("invalid", event => { const details = event.target.closest("details"); if (details) details.open = true; }, true);
 form.onsubmit = applySettings;
-const historyObserver = new IntersectionObserver(([entry]) => {
-  $("history-nav").classList.toggle("nav-active", entry.isIntersecting);
-  $("overview-nav").classList.toggle("nav-active", !entry.isIntersecting);
-}, { threshold: .65 });
-historyObserver.observe($("history"));
+function route() {
+  const view = location.hash === "#comparison" ? "comparison" : location.hash === "#history" ? "history" : "overview";
+  for (const el of document.querySelectorAll("main > section, main > .analysis-grid")) {
+    el.hidden = view === "comparison" ? el.id !== "comparison" : el.id === "comparison";
+  }
+  for (const name of ["comparison", "history", "overview"]) {
+    const link = $(name + "-nav");
+    link.classList.toggle("nav-active", name === view);
+    if (name === view) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  }
+  if (view === "history") $("history").scrollIntoView();
+  else window.scrollTo(0,0);
+}
+window.addEventListener("hashchange", route);
+route();
 new ResizeObserver(renderChart).observe($("chart"));
 
 try {
