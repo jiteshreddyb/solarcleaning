@@ -112,6 +112,10 @@ function renderScenario() {
       " short of the wash cost over the " + settings.horizon + "-day dry outlook.";
   }
   text("dispatch-copy", explanation);
+  text("wash-ceiling", "For " + formatDate(record.date) + " under the selected " +
+    (rainDay === null ? "dry outlook" : "rain scenario") + ", the forecast extra electricity is worth AED " +
+    number(result.gross, 2) + ". That is the break-even wash price. Your entered wash cost is AED " +
+    number(settings.washCost, 2) + ", giving an estimated net value of " + signed(result.net, 2) + " AED.");
   metric("m-loss", number(100 * record.loss, 2), "%");
   metric("m-current", number(result.amps, result.amps > 100 ? 0 : 1), "A");
   metric("m-energy", ...energyParts(result.energy));
