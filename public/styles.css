@@ -239,3 +239,96 @@ main > [hidden] { display: none !important; }
   .bar-inner .primary-nav { display: flex; order: 3; width: 100%; justify-content: space-between; }
   .settings-button { margin-left: auto; }
 }
+
+/* Dew-cementation novelty (DC-HSU) controls */
+.dew-box {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(18, 55, 44, 0.12);
+}
+.dew-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dew-head h3 {
+  margin: 0.15rem 0 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #12372c;
+}
+.dew-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8b1e24;
+  background: #f8e9ea;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+}
+.dew-copy {
+  margin: 0.45rem 0 0.7rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #4b5d56;
+}
+.dew-switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex: none;
+  cursor: pointer;
+}
+.dew-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.dew-track {
+  position: absolute;
+  inset: 0;
+  background: #cfd8d3;
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+.dew-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+.dew-switch input:checked + .dew-track {
+  background: #12372c;
+}
+.dew-switch input:checked + .dew-track::after {
+  transform: translateX(18px);
+}
+.dew-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  background: #f4f7f5;
+  border-radius: 10px;
+  padding: 0.55rem 0.65rem;
+}
+.dew-stats span {
+  display: block;
+  font-size: 0.7rem;
+  color: #53655e;
+}
+.dew-stats strong {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  color: #12372c;
+}

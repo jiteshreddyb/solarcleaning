@@ -56,18 +56,20 @@ function readSaved() {
 
 function rebuild(preferredDate) {
   const source = workspace.source;
+  $("dew-toggle").disabled = source === "farm";
+  $("dew-availability").hidden = source !== "farm";
   settings = workspace.profiles[source];
   archive = replay(source === "reference" ? reference : workspace.farm, settings, source);
   const data = source === "farm" ? workspace.farm : reference;
   const adaptive = source === "farm" ? replay(data, settings) : archive;
   const fixed = source === "reference" ? { ...data, rows: data.rows.map((row, i) =>
-    [...row.slice(0, 4), Number(i > 0 && i % (60 * 24) === 0)]) } : null;
+    [...row.slice(0, 4), Number(i > 0 && i % (60 * 24) === 0), row[5] ?? 0]) } : null;
   const comparator = fixed ? replay(fixed, settings, "farm") : archive;
   comparisons = adaptive.records.slice(7, -1).map((r, i) => {
     const b = comparator.records[i + 7];
-    const cost = (r.washCount - b.washCount) * settings.washCost;
+    const cost = r.washSpend - b.washSpend;
     return [r.date, r.actualKwh, b.actualKwh, r.washCount, b.washCount, cost,
-      (r.actualKwh - b.actualKwh) * settings.tariff - cost];
+      (r.actualKwh - b.actualKwh) * settings.tariff - cost, r.washSpend, b.washSpend];
   });
   const preferred = archive.dates.indexOf(preferredDate || workspace.selected[source]);
   const fallback = source === "reference" ? archive.dates.indexOf(referenceDate) : archive.maxDay;
@@ -102,6 +104,11 @@ function renderDay() {
   $("next-date").disabled = day === archive.maxDay;
   text("chart-issue", workspace.source === "reference" ? "Issued 04:00 GST · 00:00 UTC" : "Issued 00:00 UTC");
   text("chart-range", settings.horizon + "-day horizon");
+  $("dew-toggle").checked = Boolean(settings.dewCementation);
+  const cPct = Math.round((record.cementation ?? 0) * 100);
+  text("dew-index", `${cPct}% (${record.cementationRisk ?? "Low"})`);
+  text("dew-hours", `${record.dewHours7d ?? 0} h`);
+  text("dew-cost", "AED " + number(settings.dewCementation ? (record.effectiveWashCost ?? settings.washCost) : settings.washCost, 0));
   renderScenario();
   renderHistory();
   const completed = comparisons;
@@ -114,7 +121,7 @@ function renderDay() {
   text("comparison-period", settings.name + (completed.length ? " · " + formatDate(completed[0][0]) + " to " + formatDate(completed.at(-1)[0]) : " · Awaiting completed days"));
   const sum = index => completed.reduce((total, row) => total + row[index], 0);
   const energy = [sum(1), sum(2)], washes = [sum(3), sum(4)];
-  const costs = washes.map(n => n * settings.washCost);
+  const costs = [sum(7), sum(8)];
   const metrics = [["AC generation (kWh)", ...energy], ["Washes", ...washes],
     ["Cleaning spend (AED)", ...costs], ["Electricity value less cleaning spend (AED)", ...energy.map((n,i) => n * settings.tariff - costs[i])]];
   $("comparison-body").innerHTML = metrics.map(([label,a,b]) => "<tr><th>" + label + "</th><td>" +
@@ -123,7 +130,7 @@ function renderDay() {
 }
 $("policy-export").onclick = () => {
   const baseline = workspace.source === "farm" ? "logged" : "fixed60";
-  const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED"];
+  const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED","rule_wash_spend_AED",baseline+"_wash_spend_AED"];
   download("policy-comparison-" + currentRecord().date + ".csv", makeCsv([header, ...comparisons]));
 };
 
@@ -147,8 +154,8 @@ function renderScenario() {
   text("dispatch-copy", explanation);
   text("wash-ceiling", "For " + formatDate(record.date) + " under the selected " +
     (rainDay === null ? "dry outlook" : "rain scenario") + ", the forecast extra electricity is worth AED " +
-    number(result.gross, 2) + ". That is the break-even wash price. Your entered wash cost is AED " +
-    number(settings.washCost, 2) + ", giving an estimated net value of " + signed(result.net, 2) + " AED.");
+    number(result.gross, 2) + ". That is the break-even wash price. The modeled wash cost is AED " +
+    number(result.washCost, 2) + ", giving an estimated net value of " + signed(result.net, 2) + " AED.");
   metric("m-loss", number(100 * record.loss, 2), "%");
   metric("m-current", number(result.amps, result.amps > 100 ? 0 : 1), "A");
   metric("m-energy", ...energyParts(result.energy));
@@ -217,7 +224,7 @@ function download(filename, contents) {
 function exportHistory() {
   const rows = [["farm", "data_source", "decision_date_utc", "dry_recommendation", "soiling_loss_pct", "equivalent_current_gain_A", "operating_V", "forecast_recovered_AC_kWh", "net_AED", "horizon_days", "tariff_AED_kWh", "wash_cost_AED", "wash_in_record", "wash_basis"]];
   for (const r of historyRows()) rows.push([settings.name, workspace.source, r.date, r.dry.clean ? "CLEAN" : "WAIT",
-    r.loss * 100, r.amps, settings.voltage, r.dry.energy, r.dry.net, settings.horizon, settings.tariff, settings.washCost,
+    r.loss * 100, r.amps, settings.voltage, r.dry.energy, r.dry.net, settings.horizon, settings.tariff, r.dry.washCost,
     r.actualKwh === null ? "" : Number(r.washed), workspace.source === "reference" ? "simulated dry policy" : "imported wash log"]);
   download("solarcleaning-history-" + currentRecord().date + ".csv", makeCsv(rows));
 }
@@ -229,11 +236,11 @@ function exportDecision() {
     "AC_limit_kW", "tilt_deg", "wash_mass_removed_pct", "inverter_efficiency_pct", "other_loss_pct", "rain_reset_mm_24h", "initial_mass_g_m2",
     "forecast_day", "cumulative_recovered_AC_kWh", "cumulative_gross_AED", "net_if_washed_AED"];
   const context = [settings.name, workspace.source, r.date + "T00:00:00Z", scenarioName(), result.clean ? "CLEAN" : "WAIT",
-    settings.horizon, settings.tariff, settings.washCost, r.mass, r.loss * 100, r.referenceKw, settings.voltage, result.beforeAmps,
-    result.afterAmps, result.amps, settings.acLimit, settings.tilt, settings.washRemoval, settings.inverterEfficiency, settings.otherLoss, settings.rainThreshold, settings.initialMass];
+    settings.horizon, settings.tariff, result.washCost, r.mass, r.loss * 100, r.referenceKw, settings.voltage, result.beforeAmps,
+    result.afterAmps, result.amps, settings.acLimit, settings.tilt, r.effectiveWashRemoval, settings.inverterEfficiency, settings.otherLoss, settings.rainThreshold, settings.initialMass];
   const rows = r.cumulative.map((_, d) => {
     const kwh = r.cumulative[Math.min(d, result.dryDays)];
-    return [...context, d, kwh, kwh * settings.tariff, kwh * settings.tariff - settings.washCost];
+    return [...context, d, kwh, kwh * settings.tariff, kwh * settings.tariff - result.washCost];
   });
   download("solarcleaning-decision-" + r.date + ".csv", makeCsv([head, ...rows]));
 }
@@ -244,15 +251,15 @@ function populateDecision(focusKey) {
   const items = [
     ["soil", "Starting dust loading", number(r.mass, 3) + " g/m²" + (r.mass > 10 ? " · beyond validated mass range" : "")],
     ["", "Modeled transmission before wash", number((1 - r.loss) * 100, 2) + "%"],
-    ["", "Deposited mass removed", number(settings.washRemoval, 1) + "%"],
+    ["", "Deposited mass removed", number(r.effectiveWashRemoval, 1) + "%"],
     ["", "Reference clean DC load", number(r.referenceKw, 2) + " kW"],
     ["", "DC before → after at " + number(settings.voltage) + " V", number(s.beforeAmps, 1) + " → " + number(s.afterAmps, 1) + " A"],
     ["current", "Recoverable array-equivalent current", number(s.amps, 2) + " A"],
     ["energy", "Extra AC energy over " + settings.horizon + " days", number(s.energy, 2) + " kWh"],
-    ["", "Energy needed to cover one wash", settings.tariff > 0 ? number(settings.washCost / settings.tariff, 2) + " kWh" : "Unavailable at zero tariff"],
+    ["", "Energy needed to cover one wash", settings.tariff > 0 ? number(s.washCost / settings.tariff, 2) + " kWh" : "Unavailable at zero tariff"],
     ["", "Electricity value", number(settings.tariff, 6) + " AED/kWh"],
     ["", "Gross recovered value", "AED " + number(s.gross, 2)],
-    ["", "Full wash cost", "AED " + number(settings.washCost, 2)],
+    ["", "Modeled wash cost", "AED " + number(s.washCost, 2)],
     ["net", "Net value of washing", signed(s.net, 2) + " AED"],
   ];
   const nodes = items.map(([key, term, value]) => {
@@ -347,7 +354,7 @@ function applySettings(event) {
   event.preventDefault();
   if (draftSource === "farm" && importing) return;
   try {
-    const next = validateSettings(readDraft());
+    const next = validateSettings({ ...readDraft(), dewCementation: draftSource === "reference" && workspace.profiles.reference.dewCementation });
     if (draftSource === "farm" && !draftData) throw new Error("Choose a valid hourly CSV for this farm.");
     const sourceChanged = workspace.source !== draftSource;
     const replacingData = draftSource === "farm" && draftData !== workspace.farm;
@@ -404,6 +411,12 @@ $("rain-day").oninput = e => {
 };
 $("rain-day").onchange = () => text("announce", scenarioName() + ". " + $("dispatch-title").textContent);
 $("rain-reset").onclick = () => { rainDay = null; renderScenario(); text("announce", "Dry horizon restored."); };
+$("dew-toggle").onchange = e => {
+  workspace.profiles[workspace.source] = { ...settings, dewCementation: e.target.checked };
+  save();
+  rebuild(currentRecord().date);
+  toast(e.target.checked ? "DC-HSU dew-cementation coupling enabled." : "Standard HSU dry model restored.");
+};
 $("history-filter").onchange = () => { page = 0; renderHistory(); };
 $("history-newer").onclick = () => { if (page > 0) { page--; renderHistory(); } };
 $("history-older").onclick = () => { if ((page + 1) * historyPageSize < historyRows().length) { page++; renderHistory(); } };

@@ -72,7 +72,7 @@ export const settingBounds = {
 export function validateSettings(input) {
   const name = String(input.name || "").trim();
   if (!name || name.length > 60) throw new Error("Enter a farm name of 1–60 characters.");
-  const settings = { ...defaults, name };
+  const settings = { ...defaults, name, dewCementation: input.dewCementation === true };
   for (const [key, [min, max]] of Object.entries(settingBounds)) {
     if (input[key] == null || String(input[key]).trim() === "") throw new Error("Complete every operating assumption.");
     const value = Number(input[key]);

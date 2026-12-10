@@ -104,6 +104,25 @@
         <input type="range" id="rain-day" min="1" max="31" value="31" step="1" aria-label="Effective rain arrival">
         <div class="range-ends"><span>Day 1</span><button type="button" id="rain-reset">Dry horizon</button></div>
         <div class="rain-result"><i data-icon="target"></i><div><span>Dry days to cover wash cost</span><strong id="payback-days">—</strong></div></div>
+        <div class="dew-box" aria-label="Dew-cementation novelty model">
+          <div class="dew-head">
+            <div>
+              <span class="dew-badge">Novelty · DC-HSU</span>
+              <h3>Dew-cementation coupling</h3>
+            </div>
+            <label class="dew-switch">
+              <input type="checkbox" id="dew-toggle" aria-label="Enable dew-cementation HSU model">
+              <span class="dew-track"></span>
+            </label>
+          </div>
+          <p class="dew-copy">Uses hourly relative humidity of 80% or more as a moisture proxy. The scenario assumes up to 25% higher wash cost and 15% lower removal.</p>
+          <p class="dew-copy" id="dew-availability" hidden>Available in the Dubai reference replay, which includes humidity readings.</p>
+          <div class="dew-stats">
+            <div><span>Cementation</span><strong id="dew-index">0% (Low)</strong></div>
+            <div><span>High-RH hours (7 days)</span><strong id="dew-hours">0 h</strong></div>
+            <div><span>Eff. wash cost</span><strong id="dew-cost">—</strong></div>
+          </div>
+        </div>
       </section>
     </div>
 

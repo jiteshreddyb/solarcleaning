@@ -18,7 +18,8 @@ def main():
                 raise ValueError(f"Unexpected timestamp at hour {index}")
             clean_dc = float(row["estimated_dc_12_9948MW_kW"]) * 10000 / 12994.8
             rows.append([round(clean_dc, 7), float(row["cams_pm10_ug_m3"]),
-                         float(row["cams_pm2_5_ug_m3"]), float(row["PRECTOTCORR"])])
+                         float(row["cams_pm2_5_ug_m3"]), float(row["PRECTOTCORR"]),
+                         0, round(float(row["RH2M"]), 1)])
     if len(rows) != 8760:
         raise ValueError("The 2025 reference requires 8,760 hours.")
     OUTPUT.write_text(json.dumps({"start": start.isoformat(), "rows": rows},

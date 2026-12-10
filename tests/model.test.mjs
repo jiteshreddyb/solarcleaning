@@ -114,3 +114,13 @@ test("settings reject invalid units and CSV export quotes operator-entered data"
   assert.throws(() => validateSettings({ ...defaults, horizon: 4.5 }), /whole number/);
   assert.match(makeCsv([['=1+1', 'Field "A", East', -5]]), /"'=1\+1","Field ""A"", East","-5"/);
 });
+
+test("DC-HSU dew-cementation mode tracks high-RH crusting and escalates wash cost", () => {
+  const base = replay(reference, { ...defaults, dewCementation: false }, "reference");
+  const dew = replay(reference, { ...defaults, dewCementation: true }, "reference");
+  const maxC = Math.max(...dew.records.map(r => r.cementation));
+  assert.ok(maxC > 0.5, "Dubai 2025 RH>=80% hours should build significant cementation");
+  const baseSpend = base.records.filter(r => r.washed).reduce((s, r) => s + defaults.washCost, 0);
+  const dewSpend = dew.records.filter(r => r.washed).reduce((s, r) => s + r.effectiveWashCost, 0);
+  assert.ok(dewSpend > baseSpend, "Dew cementation should escalate effective wash spend");
+});
