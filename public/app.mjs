@@ -1,5 +1,5 @@
 import { defaults, replay, assess } from "./model.mjs";
-import { importHourly, validateSettings, templateCsv, makeCsv } from "./data.mjs";
+import { importHourly, settingBounds, validateSettings, templateCsv, makeCsv } from "./data.mjs";
 import { fillIcons, svgIcon } from "./icons.mjs";
 import { drawForecast } from "./chart.mjs";
 
@@ -291,15 +291,17 @@ function stringCheck() {
   text("string-result", message);
 }
 
+const formFields = ["name", ...Object.keys(settingBounds)];
+
 function readDraft() {
-  return Object.fromEntries(["name", ...Object.keys(defaults).filter(k => k !== "name")].map(k => [k, form.elements[k].value]));
+  return Object.fromEntries(formFields.map(key => [key, form.elements[key].value]));
 }
 
 function showSource(source, keepDraft = true) {
   if (keepDraft && draftSource) draftProfiles[draftSource] = readDraft();
   draftSource = source;
   const values = draftProfiles[source];
-  for (const key of Object.keys(defaults)) form.elements[key].value = values[key] ?? "";
+  for (const key of formFields) form.elements[key].value = values[key] ?? "";
   all("[data-source]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.source === source)));
   $("import-area").hidden = source !== "farm";
   text("settings-title", source === "farm" ? "Import farm data" : "Farm settings");
