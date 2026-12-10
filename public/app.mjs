@@ -47,17 +47,20 @@ function readSaved() {
     const farm = saved.farm;
     if (farm && (!Array.isArray(farm.rows) || farm.rows.length < 168 || farm.rows.length % 24 ||
         farm.rows.length > 17568 || !Number.isFinite(Date.parse(farm.start)) ||
-        farm.rows.some(row => !Array.isArray(row) || row.length !== 5 || row.some(x => !Number.isFinite(x) || x < 0) ||
+        farm.rows.some(row => !Array.isArray(row) || row.length !== farm.rows[0]?.length || ![5, 6].includes(row.length) || row[5] > 100 || row.some(x => !Number.isFinite(x) || x < 0) ||
           row[2] > row[1] || ![0, 1].includes(row[4])))) return;
     if (saved.source === "farm" && (!farm || !profiles.farm)) return;
     workspace = { source: saved.source, profiles, selected: saved.selected || {}, farm, filename: String(saved.filename || "") };
   } catch { /* A new or expired workspace starts with the reference replay. */ }
 }
 
+const hasHumidity = data => data?.rows[0]?.length === 6;
+
 function rebuild(preferredDate) {
   const source = workspace.source;
-  $("dew-toggle").disabled = source === "farm";
-  $("dew-availability").hidden = source !== "farm";
+  const humidityAvailable = source === "reference" || hasHumidity(workspace.farm);
+  $("dew-toggle").disabled = !humidityAvailable;
+  $("dew-availability").hidden = humidityAvailable;
   settings = workspace.profiles[source];
   archive = replay(source === "reference" ? reference : workspace.farm, settings, source);
   const data = source === "farm" ? workspace.farm : reference;
@@ -299,9 +302,11 @@ function showSource(source, keepDraft = true) {
   for (const key of Object.keys(defaults)) form.elements[key].value = values[key] ?? "";
   all("[data-source]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.source === source)));
   $("import-area").hidden = source !== "farm";
+  text("settings-title", source === "farm" ? "Import farm data" : "Farm settings");
+  $("apply-settings").firstChild.textContent = source === "farm" ? "Run analysis" : "Apply settings";
   text("source-explanation", source === "reference" ?
     "Explore the modeled 2025 Dubai array. Changing an assumption recalculates the historical wash policy." :
-    "Use your block’s hourly history and all-in wash price. Imports and calculations stay in this browser.");
+    "Import your block’s hourly history, verify the operating settings, and run the analysis. When new readings arrive, upload the updated history to recalculate soiling, recoverable energy, and the next wash decision. Your data stays in this browser.");
   $("settings-error").hidden = true;
   $("apply-settings").disabled = source === "farm" && importing;
   updateImportStatus();
@@ -354,7 +359,7 @@ function applySettings(event) {
   event.preventDefault();
   if (draftSource === "farm" && importing) return;
   try {
-    const next = validateSettings({ ...readDraft(), dewCementation: draftSource === "reference" && workspace.profiles.reference.dewCementation });
+    const next = validateSettings({ ...readDraft(), dewCementation: (draftSource === "reference" || hasHumidity(draftData)) && workspace.profiles[draftSource]?.dewCementation });
     if (draftSource === "farm" && !draftData) throw new Error("Choose a valid hourly CSV for this farm.");
     const sourceChanged = workspace.source !== draftSource;
     const replacingData = draftSource === "farm" && draftData !== workspace.farm;
@@ -368,24 +373,28 @@ function applySettings(event) {
     rebuild(selected);
     workspace.selected[draftSource] = currentRecord().date;
     $("settings-dialog").close();
-    if (save()) toast("Farm settings applied.");
+    if (save()) toast(draftSource === "farm" ? "Farm analysis updated." : "Farm settings applied.");
+    if (draftSource === "farm") $("overview").scrollIntoView({ block: "start" });
   } catch (error) { formError(error.message); }
 }
 
-function openDialog(name, focusKey) {
+function openDialog(name, focusKey, targetSource) {
   if (!archive && name !== "method") return;
   const dialog = $(name + "-dialog");
   const active = document.querySelector("dialog[open]");
   if (active) active.close();
   if (name === "decision") populateDecision(focusKey);
-  if (name === "settings") setupForm();
+  if (name === "settings") {
+    setupForm();
+    if (targetSource) showSource(targetSource);
+  }
   dialog.showModal(); dialog.scrollTop = 0;
 }
 
 document.addEventListener("click", event => {
   const open = event.target.closest("[data-open]"), close = event.target.closest("[data-close]");
   const detail = event.target.closest("[data-detail]");
-  if (open) openDialog(open.dataset.open);
+  if (open) openDialog(open.dataset.open, undefined, open.dataset.targetSource);
   else if (detail) openDialog("decision", detail.dataset.detail);
   else if (close) close.closest("dialog").close();
   else if (event.target.matches("dialog")) {

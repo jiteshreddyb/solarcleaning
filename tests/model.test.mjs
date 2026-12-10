@@ -124,3 +124,22 @@ test("DC-HSU dew-cementation mode tracks high-RH crusting and escalates wash cos
   const dewSpend = dew.records.filter(r => r.washed).reduce((s, r) => s + r.effectiveWashCost, 0);
   assert.ok(dewSpend > baseSpend, "Dew cementation should escalate effective wash spend");
 });
+
+test("an updated farm history and optional RH drive the next decision", () => {
+  const original = templateCsv(reference).trim().split(/\r?\n/);
+  const [header, ...firstWeek] = original;
+  const initial = importHourly(original.join("\n"));
+  assert.equal(initial.rows[0].length, 5);
+  const extended = firstWeek.slice(0, 24).map((line, h) =>
+    line.replace(/^.*?,/, new Date(Date.UTC(2025, 0, 8, h)).toISOString() + ","));
+  const humid = [header + ",rh_pct", ...[...firstWeek, ...extended].map(line => line + ",95")].join("\n");
+  const updated = importHourly(humid);
+  assert.equal(updated.rows[191][5], 95);
+  const settings = { ...defaults, initialMass: 1, dewCementation: true };
+  const issue = replay(updated, settings, "farm").records.at(-1);
+  assert.equal(issue.date, "2025-01-09");
+  assert.ok(issue.cementation > 0);
+  assert.ok(issue.effectiveWashCost > settings.washCost);
+  assert.throws(() => importHourly(humid.replace(/95$/, "101")), /rh_pct/);
+  assert.throws(() => importHourly(humid.replace(/95$/, "")), /rh_pct/);
+});

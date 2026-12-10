@@ -27,6 +27,7 @@ export function importHourly(text) {
   if (text.length > 6 * 1024 * 1024) throw new Error("Use a CSV smaller than 6 MB.");
   const lines = text.replace(/^\uFEFF/, "").trim().split(/\r\n|\n|\r/);
   const header = csvCells(lines.shift() || "");
+  const humidity = header.indexOf("rh_pct");
   const indices = columns.map(name => header.indexOf(name));
   const missing = columns.filter((_, i) => indices[i] < 0);
   if (missing.length) throw new Error("Missing columns — " + missing.join(", ") + ".");
@@ -58,6 +59,14 @@ export function importHourly(text) {
     if (nums.some(n => !Number.isFinite(n) || n > 1e9)) throw new Error(at + "a numeric reading is out of range.");
     if (nums[2] > nums[1]) throw new Error(at + "PM2.5 cannot exceed PM10.");
     if (nums[4] !== 0 && nums[4] !== 1) throw new Error(at + "wash_completed must be 0 or 1.");
+    if (humidity >= 0) {
+      const value = cells[humidity];
+      const rh = Number(value);
+      if (!value || !Number.isFinite(rh) || rh < 0 || rh > 100) {
+        throw new Error(at + "rh_pct must be a percentage from 0 to 100.");
+      }
+      nums.push(rh);
+    }
     return nums;
   });
   return { start: new Date(start).toISOString(), rows };

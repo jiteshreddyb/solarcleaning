@@ -24,6 +24,7 @@
         <a href="#overview" class="nav-active" id="overview-nav">Overview</a>
         <a href="#history" id="history-nav">Decision history</a>
         <a href="#comparison" id="comparison-nav">Comparison</a>
+        <button type="button" data-open="settings" data-target-source="farm">Import data</button>
       </nav>
       <button type="button" class="button settings-button" data-open="settings"><i data-icon="sliders"></i>Farm settings</button>
     </div>
@@ -34,7 +35,7 @@
     <section id="overview" aria-labelledby="page-title">
       <div class="overview-heading">
         <div>
-          <h1 id="page-title">Cleaning overview</h1>
+          <h1 id="page-title">Adaptive cleaning overview</h1>
           <div class="farm-meta">
             <span><i data-icon="pin"></i><b id="site-name">Dubai reference farm</b></span>
             <span class="meta-divider"></span><span id="site-size">10 MWp DC</span>
@@ -116,7 +117,7 @@
             </label>
           </div>
           <p class="dew-copy">Uses hourly relative humidity of 80% or more as a moisture proxy. The scenario assumes up to 25% higher wash cost and 15% lower removal.</p>
-          <p class="dew-copy" id="dew-availability" hidden>Available in the Dubai reference replay, which includes humidity readings.</p>
+          <p class="dew-copy" id="dew-availability" hidden>To enable this scenario, include hourly relative humidity (rh_pct) in your farm CSV.</p>
           <p class="dew-copy"><a href="./methods.html">Model equations and worked example</a></p>
           <div class="dew-stats">
             <div><span>Cementation</span><strong id="dew-index">0% (Low)</strong></div>
@@ -152,7 +153,7 @@
       <div class="table-scroll"><table><thead><tr><th>Modeled outcome</th><th>Adaptive schedule</th><th id="baseline-name">Baseline schedule</th></tr></thead><tbody id="comparison-body"></tbody></table></div>
       <p id="policy-result"></p><button id="policy-export" type="button" class="button">Export daily comparison</button>
     </section>
-    <footer><span class="footer-brand"><img src="./assets/mark.svg" width="19" height="19" alt="">solarcleaning.info</span><span class="footer-note">PV cleaning decision support</span><button data-open="method" type="button"><i data-icon="book"></i>Model notes &amp; sources</button></footer>
+    <footer><span class="footer-brand"><img src="./assets/mark.svg" width="19" height="19" alt="">solarcleaning.info</span><span class="footer-note">Adaptive PV cleaning decision support</span><button data-open="method" type="button"><i data-icon="book"></i>Model notes &amp; sources</button></footer>
   </main>
   <p class="sr-only" id="announce" aria-live="polite"></p>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -171,6 +172,7 @@
             <dt>clean_dc_kw</dt><dd>Expected dust-free DC power of the block in kW before system losses. Use a calibrated clean reference or plant model.</dd>
             <dt>pm10_ug_m3, pm25_ug_m3</dt><dd>Ambient total PM10 and fine PM2.5 in µg/m³.</dd>
             <dt>rain_mm</dt><dd>Hourly precipitation in mm.</dd>
+            <dt>rh_pct (optional)</dt><dd>Hourly relative humidity from 0 to 100%. Include a reading in every row to enable the dew-cementation scenario.</dd>
             <dt>wash_completed</dt><dd>1 at the hour a manual wash began, 0 otherwise. Past decisions use these recorded washes.</dd>
           </dl></div>
         </div>
