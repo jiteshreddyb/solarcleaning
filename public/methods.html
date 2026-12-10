@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model equations | solarcleaning.info</title>
+<link rel="icon" href="./assets/mark.svg">
+<style>
+@font-face{font-family:DM Sans;src:url('./assets/dm-sans.woff2')}*{box-sizing:border-box}html{background:#f6f7f5;color:#18382d;font:17px/1.55 'DM Sans',Arial,sans-serif}body{margin:0}main{max-width:54rem;margin:auto;padding:2rem clamp(1rem,4vw,3rem) 5rem}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.08;margin-bottom:.5em}h2{font-size:1.45rem;line-height:1.25;margin:2.2rem 0 .7rem}a{color:#215c44;text-underline-offset:.2em}p{margin:.65rem 0}figure{background:#fff;border-left:3px solid #7a9a74;margin:1rem 0;padding:.75rem 1rem}.eq{font:1.13rem/1.6 Georgia,serif;overflow-wrap:anywhere}.n{display:inline-block;color:#667468;margin-right:.5em}small{color:#476352}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:.4rem;border-bottom:1px solid #cdd8cd;text-align:right}th:first-child,td:first-child{text-align:left}li{margin:.35rem 0}@media print{html{background:white;font-size:11pt}main{padding:0}figure,table{break-inside:avoid}h2{break-after:avoid}.back{display:none}}
+</style>
+</head>
+<body><main>
+<a class="back" href="./">← Cleaning overview</a>
+<h1>Model equations</h1>
+<p>The Dubai replay evaluates one wash at midnight UTC against waiting. It estimates the extra AC electricity the wash could deliver, values it at the configured tariff and deducts the wash cost. These equations describe the hourly calculation behind that decision.</p>
+<h2>1. Clean-power reference</h2>
+<p>The 2025 reference contains 8,760 hourly samples at 24.7655° N, 55.3730° E. The project precomputes clean DC power for a representative fixed array, then scales it to 10,000 kWp. Farm imports supply their own clean DC series. The dashboard tilt setting changes particle deposition only.</p>
+<figure class="eq"><span class="n">(1)</span> B = DNI × max(0, cos θ)<br> D = DHI (1 + cos β)/2 + ρ GHI (1 − cos β)/2<br> G<sub>POA</sub> = B + D, &nbsp; G<sub>eff</sub> = IAM(θ) B + D</figure>
+<p>DNI, DHI and GHI are direct normal, diffuse horizontal and global horizontal irradiance in W/m². Solar position uses the hourly midpoint. θ is incidence angle, β = 25° is array tilt, ρ = 0.20 is ground reflectance and IAM is the direct-beam incidence-angle modifier. Azimuth is 180° [1].</p>
+<figure class="eq"><span class="n">(2)</span> T<sub>m</sub> = T<sub>a</sub> + G<sub>POA</sub> exp(−3.47 − 0.0594u)<br> T<sub>c</sub> = T<sub>m</sub> + 3 G<sub>POA</sub>/1000<br> P<sub>DC</sub> = max(0, P<sub>STC</sub> (G<sub>eff</sub>/1000) [1 − 0.0025(T<sub>c</sub> − 25)])</figure>
+<p>T<sub>a</sub>, T<sub>m</sub> and T<sub>c</sub> denote air, module and cell temperatures in °C. Wind speed u is measured at 10 m in m/s. P<sub>STC</sub> is rated DC capacity in kW. Equations (1)–(2) use an isotropic sky, Sandia open-rack glass/glass temperature parameters and a PVWatts DC response [1]–[3]. Weather and particulate inputs come from NASA POWER and CAMS via Open-Meteo [4], [5].</p>
+<h2>2. Airborne particles and transmission</h2>
+<figure class="eq"><span class="n">(3)</span> d<sub>t</sub> = 0.0036 cos β [0.0009 F<sub>t</sub> + 0.004 (A<sub>t</sub> − F<sub>t</sub>)]</figure>
+<p>A and F are total PM10 and PM2.5 in µg/m³. Subtracting F isolates the coarse fraction. The two settling velocities are in m/s. The factor 0.0036 converts a one-hour deposit to g/m². In a dry hour the surface mass increases by d<sub>t</sub>. A rolling 24-hour rain total of at least 3 mm resets mass and cementation to zero and suppresses deposition for that hour. This threshold is configurable. The default initial mass is zero.</p>
+<figure class="eq"><span class="n">(4)</span> S(m) = 1 − 0.3437 erf(0.17 m<sup>0.8473</sup>), &nbsp; loss fraction = 1 − S(m)</figure>
+<p>The HSU soiling ratio S converts the nonnegative mass m in g/m² to a transmitted power fraction [6]. The error function erf is dimensionless. Predictions above the published 10 g/m² mass range are extrapolations.</p>
+<h2>3. Humidity-dependent cleaning scenario</h2>
+<p>The project’s proposed contribution couples an hourly relative-humidity exposure index to cleaning cost and removal efficacy. The following coefficients are scenario assumptions. Field calibration would require panel temperature, surface wetness, before/after soiling observations and crew cost records.</p>
+<figure class="eq"><span class="n">(5)</span> C<sub>t</sub> = min(1, C<sub>prev</sub> + 0.012 [0.25 + 0.75 (RH<sub>t</sub> − 80)/20])</figure>
+<p>Starting from zero, apply (5) only in hours with deposited mass, RH ≥ 80% and no rain reset. During other dry hours C stays at its previous value. A wash happens before that hour’s rain, deposition and humidity update. The dashboard reports trailing high-RH hours separately. C is dimensionless and has no measured probability interpretation. Low, moderate and high labels use boundaries of 0.15 and 0.45.</p>
+<figure class="eq"><span class="n">(6)</span> K = K<sub>0</sub> (1 + 0.25 C), &nbsp; f = f<sub>0</sub> (1 − 0.15 C)<br> m<sup>+</sup> = (1 − f)m<sup>−</sup>, &nbsp; C<sup>+</sup> = (1 − f)C<sup>−</sup></figure>
+<p>K is the effective wash cost in AED and f is the fraction of mass removed, with f<sub>0</sub> = 1 by default. Minus and plus superscripts indicate the state before and after washing. With coupling off, K = K<sub>0</sub> and f = f<sub>0</sub>. Changing the toggle replays the history and can change earlier wash dates and today’s mass. The humidity series is available in the Dubai replay.</p>
+<h2>4. Energy and dispatch</h2>
+<figure class="eq"><span class="n">(7)</span> x̄<sub>h</sub> = (1/7) ∑<sup>7</sup><sub>j=1</sub> x<sub>D−j,h</sub></figure>
+<p>For issue day D and UTC hour h, (7) averages clean DC power and deposition separately over the preceding seven complete days. These 24 hourly means repeat for the forecast horizon H (default 30 days). Both paths receive identical future deposition. The wash path starts at (1 − f)m and the wait path at m. Each hour’s deposition is added before output is calculated.</p>
+<figure class="eq"><span class="n">(8)</span> P<sub>AC</sub>(P,m) = min(P<sub>lim</sub>, P × S(m) × (1 − L) × η)<br> ΔE(d) = ∑<sub>t=1</sub><sup>24d</sup> (P<sub>AC,wash,t</sub> − P<sub>AC,wait,t</sub>) × 1 h</figure>
+<p>Power is in kW and energy in kWh. The 10 MWp reference uses P<sub>lim</sub> ≈ 7,695.4 kW AC, other losses L = 0.06 and inverter efficiency η = 0.96. Effective rain at the start of scenario day r erases the difference between paths after r − 1 dry days. Rain on day 1 therefore gives zero recovered energy.</p>
+<figure class="eq"><span class="n">(9)</span> d = H (dry), or d = r − 1 (rain on day r)<br> N(d) = τ ΔE(d) − K; &nbsp; wash if N(d) &gt; 0</figure>
+<p>τ is the electricity value in AED/kWh. A tie gives a hold decision. The dry payback day is the earliest day j for which τ ΔE(j) exceeds K. The display reports dry-horizon payback even when testing a rain date. The model assumes zero wash downtime.</p>
+<figure class="eq"><span class="n">(10)</span> ΔI = (1000 P<sub>ref</sub>/V) [S((1 − f)m) − S(m)]</figure>
+<p>P<sub>ref</sub> is the largest hourly mean clean DC power in (7), V is the configured operating DC voltage and ΔI is array-equivalent current gain in amperes. For rain at issue, both paths have clean panels and the gain is zero. The optional matched-string check independently reports 100(I<sub>clean</sub> − I<sub>soiled</sub>)/I<sub>clean</sub> percent at matched conditions.</p>
+<h2>5. Reproducing a decision</h2>
+<p>Use the Dubai reference, 14 August 2025, default settings and a dry 30-day horizon. The tariff is 0.10980775 AED/kWh and the base wash cost is AED 9,332.470588. Switching the humidity coupling changes the history leading into the same issue date.</p>
+<table><thead><tr><th scope="col">Modeled quantity</th><th scope="col">HSU</th><th scope="col">Humidity coupled</th></tr></thead><tbody>
+<tr><th scope="row">Mass at issue (g/m²)</th><td>1.0671</td><td>0.5640</td></tr>
+<tr><th scope="row">Recovered energy (kWh)</th><td>87,352.99</td><td>48,963.93</td></tr>
+<tr><th scope="row">Wash cost (AED)</th><td>9,332.47</td><td>9,347.51</td></tr>
+<tr><th scope="row">Net value (AED)</th><td>+259.56</td><td>−3,970.89</td></tr>
+<tr><th scope="row">Decision</th><td>Clean</td><td>Hold</td></tr></tbody></table>
+<figure class="eq"><span class="n">(11)</span> ΔV = ∑<sub>days</sub> [τ (E<sub>rule</sub> − E<sub>base</sub>) − (K<sub>rule,day</sub> − K<sub>base,day</sub>)]</figure>
+<p>The dashboard compares daily simulated AC energy and total daily wash spend after the seven-day warm-up. The Dubai comparator washes every 60 days. Imported histories use logged washes as the comparator. Equation (11) counts each completed day once. The displayed forecast windows overlap and cannot be added to obtain annual savings. An independent field trial must establish the operational benefit.</p>
+<h2>6. Comparing both schedules under the same assumptions</h2>
+<p>A separate 2025 replay scored the five wash dates selected by each rule under identical humidity-dependent wash cost and efficacy assumptions (80% RH threshold). Relative to a rain-only baseline, the HSU calendar returned AED 144,373.36 and the humidity-coupled calendar returned AED 140,339.72. The HSU calendar led by AED 4,033.64 in this modeled year. This comparison holds the physical assumptions fixed so the difference reflects the dates chosen. The single-site result gives no evidence of a savings advantage for the coupled rule.</p>
+<p>From the project’s website source directory, run <code>node tools/evaluate.mjs</code> to reproduce the comparison.</p>
+<h2>References and implementation</h2>
+<ol>
+<li><a href="https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.irradiance.get_total_irradiance.html">pvlib, plane-of-array irradiance.</a></li>
+<li><a href="https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.temperature.sapm_cell.html">pvlib, Sandia cell temperature model.</a></li>
+<li><a href="https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.pvsystem.pvwatts_dc.html">pvlib, PVWatts DC model.</a></li>
+<li><a href="https://power.larc.nasa.gov/docs/services/api/temporal/hourly/">NASA POWER, hourly meteorological and solar data.</a></li>
+<li><a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo, CAMS particulate data.</a> Contains modified Copernicus Atmosphere Monitoring Service information (2025).</li>
+<li><a href="https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.soiling.hsu.html">pvlib, HSU soiling model after Coello and Boyle.</a></li>
+</ol>
+<p><a href="./model.mjs">Browser calculation source</a> · <a href="./assets/dubai-2025.json">Hourly Dubai replay inputs</a></p>
+</main></body></html>

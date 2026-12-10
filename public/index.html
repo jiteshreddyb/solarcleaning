@@ -117,6 +117,7 @@
           </div>
           <p class="dew-copy">Uses hourly relative humidity of 80% or more as a moisture proxy. The scenario assumes up to 25% higher wash cost and 15% lower removal.</p>
           <p class="dew-copy" id="dew-availability" hidden>Available in the Dubai reference replay, which includes humidity readings.</p>
+          <p class="dew-copy"><a href="./methods.html">Model equations and worked example</a></p>
           <div class="dew-stats">
             <div><span>Cementation</span><strong id="dew-index">0% (Low)</strong></div>
             <div><span>High-RH hours (7 days)</span><strong id="dew-hours">0 h</strong></div>
@@ -212,6 +213,7 @@
   <dialog id="method-dialog" aria-labelledby="method-heading">
     <div class="dialog-head"><div><span class="dialog-kicker">Technical reference</span><h2 id="method-heading">Model notes</h2></div><button type="button" class="icon-button" data-close aria-label="Close model notes"><i data-icon="x"></i></button></div>
     <div class="dialog-body notes">
+      <p><a href="./methods.html">Read the complete equations, assumptions and worked decision.</a></p>
       <h3>How the decision is made</h3><p>At 00:00 UTC the model compares washing once with waiting for the entire horizon. Both paths repeat the preceding seven days’ mean hourly clean power and particle deposition. The recommendation turns positive when the value of extra AC energy exceeds the full wash cost.</p>
       <code>Net value = ΔAC energy × tariff − wash cost</code>
       <h3>From airborne dust to lost output</h3><p>Fine and coarse particles settle at 0.0009 and 0.004 m/s. The HSU model converts accumulated mass into a soiling ratio. Each path applies that ratio to clean DC power, includes system losses and inverter efficiency, and clips AC power at the inverter limit before summing hourly energy. The published mass range extends to 10 g/m².</p>
