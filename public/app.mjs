@@ -19,7 +19,7 @@ const storageKey = "heliofield.workspace.v1";
 const referenceDate = "2025-08-14";
 const historyPageSize = 5;
 let comparisons = [];
-let reference, archive, settings, day, rainDay = null, chartMode = "energy", page = 0;
+let reference, archive, settings, day, chartMode = "energy", page = 0;
 let workspace = { source: "reference", profiles: { reference: { ...defaults } }, selected: {}, farm: null, filename: "" };
 let draftSource, draftData, draftName, draftProfiles, fileSequence = 0, importing = false;
 let toastTimer;
@@ -72,23 +72,21 @@ function rebuild(preferredDate) {
     const b = comparator.records[i + 7];
     const cost = r.washSpend - b.washSpend;
     return [r.date, r.actualKwh, b.actualKwh, r.washCount, b.washCount, cost,
-      (r.actualKwh - b.actualKwh) * settings.tariff - cost, r.washSpend, b.washSpend];
+      (r.actualKwh - b.actualKwh) * settings.tariff - cost, r.washSpend, b.washSpend, r.cleanKwh - r.actualKwh, b.cleanKwh - b.actualKwh];
   });
   const preferred = archive.dates.indexOf(preferredDate || workspace.selected[source]);
   const fallback = source === "reference" ? archive.dates.indexOf(referenceDate) : archive.maxDay;
   day = preferred >= archive.minDay && preferred <= archive.maxDay ? preferred : fallback;
-  rainDay = null;
   page = 0;
   $("history-filter").value = "all";
   $("issue-date").min = archive.dates[archive.minDay];
   $("issue-date").max = archive.dates[archive.maxDay];
-  $("rain-day").max = settings.horizon + 1;
   renderDay();
 }
 
 function currentRecord() { return archive.records[day]; }
-function currentCase() { return assess(currentRecord(), settings, rainDay); }
-function scenarioName() { return rainDay === null ? "Dry outlook" : "Effective rain at start of day " + rainDay; }
+function currentCase() { return assess(currentRecord(), settings); }
+function scenarioName() { return "Dust and recovery forecast"; }
 
 function renderDay() {
   const record = currentRecord();
@@ -125,7 +123,7 @@ function renderDay() {
   const sum = index => completed.reduce((total, row) => total + row[index], 0);
   const energy = [sum(1), sum(2)], washes = [sum(3), sum(4)];
   const costs = [sum(7), sum(8)];
-  const metrics = [["AC generation (kWh)", ...energy], ["Washes", ...washes],
+  const metrics = [["Energy lost to dust (kWh)", sum(9), sum(10)], ["AC generation (kWh)", ...energy], ["Washes", ...washes],
     ["Cleaning spend (AED)", ...costs], ["Electricity value less cleaning spend (AED)", ...energy.map((n,i) => n * settings.tariff - costs[i])]];
   $("comparison-body").innerHTML = metrics.map(([label,a,b]) => "<tr><th>" + label + "</th><td>" +
     (completed.length ? number(a,Number.isInteger(a)?0:2) : "—") + "</td><td>" + (completed.length ? number(b,Number.isInteger(b)?0:2) : "—") + "</td></tr>").join("");
@@ -133,7 +131,7 @@ function renderDay() {
 }
 $("policy-export").onclick = () => {
   const baseline = workspace.source === "farm" ? "logged" : "fixed60";
-  const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED","rule_wash_spend_AED",baseline+"_wash_spend_AED"];
+  const header = ["date_utc","rule_kWh",baseline+"_kWh","rule_washes",baseline+"_washes","extra_wash_cost_AED","net_difference_AED","rule_wash_spend_AED",baseline+"_wash_spend_AED","rule_dust_loss_kWh",baseline+"_dust_loss_kWh"];
   download("policy-comparison-" + currentRecord().date + ".csv", makeCsv([header, ...comparisons]));
 };
 
@@ -141,22 +139,17 @@ function renderScenario() {
   const record = currentRecord(), result = currentCase();
   text("dispatch-title", result.clean ? "Clean the array." : "Hold the wash.");
   let explanation;
-  if (rainDay !== null) {
-    explanation = "Effective rain on day " + rainDay + " leaves " + result.dryDays + " dry " +
-      (result.dryDays === 1 ? "day" : "days") + " to recover the wash cost. " +
-      (result.clean ? "The wash still pays back." : "The wash does not pay back in this scenario.");
-  } else if (result.clean) {
+  if (result.clean) {
     explanation = "A wash pays back on day " + result.payback + " of the " + settings.horizon +
-      "-day dry outlook at this farm’s electricity rate.";
+      "-day outlook at this farm’s electricity rate.";
   } else if (result.net === 0) {
-    explanation = "Recovered electricity just covers the wash cost across the " + settings.horizon + "-day dry outlook.";
+    explanation = "Recovered electricity just covers the wash cost across the " + settings.horizon + "-day outlook.";
   } else {
     explanation = "The projected energy gain falls AED " + number(-result.net, -result.net < 1 ? 2 : 0) +
-      " short of the wash cost over the " + settings.horizon + "-day dry outlook.";
+      " short of the wash cost over the " + settings.horizon + "-day outlook.";
   }
   text("dispatch-copy", explanation);
-  text("wash-ceiling", "For " + formatDate(record.date) + " under the selected " +
-    (rainDay === null ? "dry outlook" : "rain scenario") + ", the forecast extra electricity is worth AED " +
+  text("wash-ceiling", "For " + formatDate(record.date) + ", the forecast extra electricity is worth AED " +
     number(result.gross, 2) + ". That is the break-even wash price. The modeled wash cost is AED " +
     number(result.washCost, 2) + ", giving an estimated net value of " + signed(result.net, 2) + " AED.");
   metric("m-loss", number(100 * record.loss, 2), "%");
@@ -166,18 +159,15 @@ function renderScenario() {
   $("m-net").classList.toggle("positive", result.net > 0);
   $("m-net").classList.toggle("negative", result.net < 0);
   text("current-caption", "Reference load at " + number(settings.voltage) + " V DC");
-  text("energy-caption", settings.horizon + "-day " + (rainDay === null ? "dry outlook" : "rain scenario"));
-  const slider = $("rain-day");
-  slider.value = rainDay ?? settings.horizon + 1;
-  slider.style.setProperty("--pct", ((Number(slider.value) - 1) / settings.horizon * 100) + "%");
-  text("rain-value", rainDay === null ? "No rain" : "Day " + rainDay);
-  slider.setAttribute("aria-valuetext", scenarioName());
+  text("energy-caption", settings.horizon + "-day forecast");
+  text("dust-window", "Loss if we wait · " + settings.horizon + " days");
+  text("dust-loss", energyParts(record.dustLossKwh).join(" "));
   text("payback-days", result.payback === null ? "Beyond " + settings.horizon + "-day horizon" : result.payback + (result.payback === 1 ? " day" : " days"));
   renderChart();
 }
 
 function renderChart() {
-  if (archive) drawForecast($("chart"), currentRecord(), settings, currentCase(), rainDay, chartMode);
+  if (archive) drawForecast($("chart"), currentRecord(), settings, currentCase(), chartMode);
 }
 
 function changeDay(index, scrollTop = false) {
@@ -185,7 +175,6 @@ function changeDay(index, scrollTop = false) {
   day = index;
   workspace.selected[workspace.source] = archive.dates[day];
   save();
-  rainDay = null;
   page = 0;
   renderDay();
   text("announce", formatDate(currentRecord().date) + ". " + $("dispatch-title").textContent);
@@ -225,16 +214,16 @@ function download(filename, contents) {
 }
 
 function exportHistory() {
-  const rows = [["farm", "data_source", "decision_date_utc", "dry_recommendation", "soiling_loss_pct", "equivalent_current_gain_A", "operating_V", "forecast_recovered_AC_kWh", "net_AED", "horizon_days", "tariff_AED_kWh", "wash_cost_AED", "wash_in_record", "wash_basis"]];
+  const rows = [["farm", "data_source", "decision_date_utc", "recommendation", "soiling_loss_pct", "equivalent_current_gain_A", "operating_V", "forecast_recovered_AC_kWh", "net_AED", "horizon_days", "tariff_AED_kWh", "wash_cost_AED", "wash_in_record", "wash_basis"]];
   for (const r of historyRows()) rows.push([settings.name, workspace.source, r.date, r.dry.clean ? "CLEAN" : "WAIT",
     r.loss * 100, r.amps, settings.voltage, r.dry.energy, r.dry.net, settings.horizon, settings.tariff, r.dry.washCost,
-    r.actualKwh === null ? "" : Number(r.washed), workspace.source === "reference" ? "simulated dry policy" : "imported wash log"]);
+    r.actualKwh === null ? "" : Number(r.washed), workspace.source === "reference" ? "simulated wash policy" : "imported wash log"]);
   download("solarcleaning-history-" + currentRecord().date + ".csv", makeCsv(rows));
 }
 
 function exportDecision() {
   const r = currentRecord(), result = currentCase();
-  const head = ["farm", "source", "issue_utc", "rain_scenario", "recommendation", "horizon_days", "tariff_AED_kWh", "wash_cost_AED",
+  const head = ["farm", "source", "issue_utc", "forecast_basis", "recommendation", "horizon_days", "tariff_AED_kWh", "wash_cost_AED",
     "start_mass_g_m2", "start_soiling_loss_pct", "reference_clean_DC_kW", "DC_V", "DC_A_before", "DC_A_after", "recoverable_DC_A",
     "AC_limit_kW", "tilt_deg", "wash_mass_removed_pct", "inverter_efficiency_pct", "other_loss_pct", "rain_reset_mm_24h", "initial_mass_g_m2",
     "forecast_day", "cumulative_recovered_AC_kWh", "cumulative_gross_AED", "net_if_washed_AED"];
@@ -258,6 +247,7 @@ function populateDecision(focusKey) {
     ["", "Reference clean DC load", number(r.referenceKw, 2) + " kW"],
     ["", "DC before → after at " + number(settings.voltage) + " V", number(s.beforeAmps, 1) + " → " + number(s.afterAmps, 1) + " A"],
     ["current", "Recoverable array-equivalent current", number(s.amps, 2) + " A"],
+    ["", "AC energy lost to dust if waiting", number(r.dustLossKwh, 2) + " kWh"],
     ["energy", "Extra AC energy over " + settings.horizon + " days", number(s.energy, 2) + " kWh"],
     ["", "Energy needed to cover one wash", settings.tariff > 0 ? number(s.washCost / settings.tariff, 2) + " kWh" : "Unavailable at zero tariff"],
     ["", "Electricity value", number(settings.tariff, 6) + " AED/kWh"],
@@ -416,17 +406,11 @@ all("[data-unit]").forEach(b => b.onclick = () => {
   all("[data-unit]").forEach(el => el.setAttribute("aria-pressed", String(el === b)));
   renderChart();
 });
-$("rain-day").oninput = e => {
-  rainDay = Number(e.target.value) > settings.horizon ? null : Number(e.target.value);
-  renderScenario();
-};
-$("rain-day").onchange = () => text("announce", scenarioName() + ". " + $("dispatch-title").textContent);
-$("rain-reset").onclick = () => { rainDay = null; renderScenario(); text("announce", "Dry horizon restored."); };
 $("dew-toggle").onchange = e => {
   workspace.profiles[workspace.source] = { ...settings, dewCementation: e.target.checked };
   save();
   rebuild(currentRecord().date);
-  toast(e.target.checked ? "DC-HSU dew-cementation coupling enabled." : "Standard HSU dry model restored.");
+  toast(e.target.checked ? "DC-HSU dew-cementation coupling enabled." : "Standard HSU model restored.");
 };
 $("history-filter").onchange = () => { page = 0; renderHistory(); };
 $("history-newer").onclick = () => { if (page > 0) { page--; renderHistory(); } };

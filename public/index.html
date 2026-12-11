@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12372c">
-  <meta name="description" content="Evaluate a solar array wash against waiting, using recoverable DC current, clipped AC energy, wash cost and rain timing.">
+  <meta name="description" content="Estimate dust-related solar energy loss, the electricity a wash can recover, and whether that recovery covers cleaning cost.">
   <title>solarcleaning.info · Cleaning operations</title>
   <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -35,7 +35,7 @@
     <section id="overview" aria-labelledby="page-title">
       <div class="overview-heading">
         <div>
-          <h1 id="page-title">Adaptive cleaning overview</h1>
+          <h1 id="page-title">Solar dust and cleaning decisions</h1>
           <div class="farm-meta">
             <span><i data-icon="pin"></i><b id="site-name">Dubai reference farm</b></span>
             <span class="meta-divider"></span><span id="site-size">10 MWp DC</span>
@@ -66,7 +66,7 @@
 
       <div class="metrics" aria-label="Decision indicators">
         <button class="metric" type="button" data-detail="soil">
-          <span class="metric-label"><span class="tile-icon gold"><i data-icon="sun-dust"></i></span>Soiling loss</span>
+          <span class="metric-label"><span class="tile-icon gold"><i data-icon="sun-dust"></i></span>Dust-related output loss</span>
           <span class="metric-value" id="m-loss">—</span><span class="metric-caption">At the decision time</span>
         </button>
         <button class="metric" type="button" data-detail="current">
@@ -97,14 +97,12 @@
         <div id="chart" class="chart" tabindex="0" role="group" aria-label="Recovery forecast. Use the left and right arrow keys to inspect a forecast day."></div>
         <div class="chart-foot"><span><i data-icon="clock"></i><span id="chart-issue">Issue time 00:00 UTC</span></span><span id="chart-range">30-day horizon</span></div>
       </section>
-      <section class="panel rain-panel" aria-labelledby="rain-heading">
-        <div class="rain-head"><span class="rain-icon"><i data-icon="cloud-rain"></i></span><span class="scenario-tag">What-if scenario</span></div>
-        <h2 id="rain-heading">Rain sensitivity</h2>
-        <p>Test how an effective rainfall changes the value of washing.</p>
-        <div class="rain-control"><label for="rain-day">Effective rain arrives</label><output for="rain-day" id="rain-value">No rain</output></div>
-        <input type="range" id="rain-day" min="1" max="31" value="31" step="1" aria-label="Effective rain arrival">
-        <div class="range-ends"><span>Day 1</span><button type="button" id="rain-reset">Dry horizon</button></div>
-        <div class="rain-result"><i data-icon="target"></i><div><span>Dry days to cover wash cost</span><strong id="payback-days">—</strong></div></div>
+      <section class="panel rain-panel" aria-labelledby="dust-heading">
+        <div class="rain-head"><span class="rain-icon"><i data-icon="sun-dust"></i></span></div>
+        <h2 id="dust-heading">Energy lost to dust</h2>
+        <p>Projected AC energy lost if the array waits, compared with the same array kept dust-free.</p>
+        <div class="rain-result"><i data-icon="bolt"></i><div><span id="dust-window">Forecast energy loss</span><strong id="dust-loss">—</strong></div></div>
+        <div class="rain-result"><i data-icon="target"></i><div><span>Days to cover wash cost</span><strong id="payback-days">—</strong></div></div>
         <div class="dew-box" aria-label="Dew-cementation novelty model">
           <div class="dew-head">
             <div>
@@ -136,15 +134,15 @@
           <button type="button" class="button export-button" id="export-history"><i data-icon="download"></i>Export CSV</button>
         </div>
       </div>
-      <div class="table-scroll"><table><thead><tr><th>Decision date</th><th>Dry signal</th><th>Soiling loss</th><th>AC recovery</th><th>Net value</th><th><span class="sr-only">Inspect</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Decision date</th><th>Recommendation</th><th>Soiling loss</th><th>AC recovery</th><th>Net value</th><th><span class="sr-only">Inspect</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
       <div class="history-foot"><span id="history-count"></span><div><button id="history-newer" type="button" aria-label="Show newer decisions"><i data-icon="left"></i></button><button id="history-older" type="button" aria-label="Show older decisions"><i data-icon="right"></i></button></div></div>
     </section>
     <section class="panel farm-review" aria-labelledby="review-heading">
       <h2 id="review-heading">Would this pay for itself on my farm?</h2>
       <details open><summary>How much could I spend on this wash?</summary><p id="wash-ceiling" aria-live="polite"></p></details>
       <details><summary>How did it compare with scheduled cleaning?</summary><p>In the simulated 2025 Dubai reference case, the daily rule called for five washes. Washing every 60 days called for six. After wash costs, the daily rule earned AED 12,509 more over the year. A 64-day interval selected after seeing the year came within AED 1,943 of the daily rule with the same five washes. These figures use the original study assumptions and exclude software fees.</p></details>
-      <details><summary>What could reverse today's recommendation?</summary><p>Try an earlier effective rain in Rain sensitivity, then review the net value again. In Farm settings, enter the tariff you actually receive and the full crew, water and equipment cost. Include lost generation during cleaning as a cost if it applies. The outlook repeats the last seven days of conditions. An unexpected dust storm or a partial rain wash can change the outcome.</p></details>
-      <details><summary>What evidence would justify buying it?</summary><p>Run a pilot alongside your existing schedule. Save each decision before the crew acts. Compare matched blocks with similar exposure, record wash dates and rain, and compare metered AC energy over the same period after accounting for block size and outages. Value the energy difference at your tariff and subtract the difference in cleaning costs. Buy if the measured advantage consistently covers the software fee and operating effort.</p><p>Export decisions for the audit. Each row in Decision history forecasts a multi-day window. Adding overlapping forecasts would count some days twice.</p></details>
+      <details><summary>What could reverse today's recommendation?</summary><p>In Farm settings, enter the tariff you actually receive and the full crew, water and equipment cost. Include lost generation during cleaning as a cost if it applies. The outlook repeats the last seven days of conditions. A change in dust exposure can alter the amount of energy a wash recovers.</p></details>
+      <details><summary>What evidence would justify buying it?</summary><p>Run a pilot alongside your existing schedule. Save each decision before the crew acts. Compare matched blocks with similar exposure, record wash dates and soiling, and compare metered AC energy over the same period after accounting for block size and outages. Value the energy difference at your tariff and subtract the difference in cleaning costs. Buy if the measured advantage consistently covers the software fee and operating effort.</p><p>Export decisions for the audit. Each row in Decision history forecasts a multi-day window. Adding overlapping forecasts would count some days twice.</p></details>
       <details><summary>Who sees our data and who authorizes a wash?</summary><p>The dashboard processes imported CSVs in your browser. Export decision evidence before clearing browser storage. The farm operator reviews the recommendation and authorizes the crew.</p></details>
     </section>
     <section id="comparison" class="panel farm-review" hidden aria-labelledby="comparison-title">
@@ -222,7 +220,7 @@
       <code>SR = 1 − 0.3437 erf(0.17 × mass<sup>0.8473</sup>)</code>
       <h3>What the amps mean</h3><p>The reference load is the highest hourly clean DC power in the trailing seven-day mean profile. Both wash states use that load and the same configured operating voltage. The result is an array-equivalent current gain at that operating point. Matched string readings can be checked separately in the decision calculation.</p>
       <code>ΔI = 1,000 × P<sub>ref,kW</sub> × (SR<sub>after</sub> − SR<sub>before</sub>) / V<sub>DC</sub></code>
-      <h3>Rain, wash history and field use</h3><p>The dry outlook assumes no effective rain. Moving the rain control resets both paths at the start of the selected day. It tests timing without assigning a weather probability. Historical rain resets mass when the rolling 24-hour total reaches the configured threshold. The Dubai replay applies its dry-policy wash signals. Imported records use only logged washes. All modeled washes assume zero downtime.</p>
+      <h3>Wash history and field use</h3><p>The dashboard estimates the AC electricity lost to deposited dust against a dust-free reference. The Dubai replay applies modeled wash decisions. Imported history uses logged washes. All modeled washes assume zero downtime.</p>
       <h3>Reference data &amp; assumptions</h3><p>The Dubai reference covers 8,760 hours in 2025 at 24.7655° N, 55.3730° E. Its 10 MWp DC array is a scaled research case. Energy, current and profit are estimates. The reference tariff and wash cost are study assumptions. Field use needs the plant’s clean-power baseline, DC voltage, wash efficacy and contract rates.</p>
       <p>Weather and irradiance come from NASA POWER. Contains modified Copernicus Atmosphere Monitoring Service information (2025), delivered by Open-Meteo under CC BY 4.0. The array photograph is illustrative.</p>
       <div class="source-links"><a href="https://power.larc.nasa.gov/" target="_blank" rel="noreferrer">NASA POWER<i data-icon="arrow-up-right"></i></a><a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noreferrer">CAMS / Open-Meteo<i data-icon="arrow-up-right"></i></a><a href="https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.soiling.hsu.html" target="_blank" rel="noreferrer">HSU / pvlib<i data-icon="arrow-up-right"></i></a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Data licence<i data-icon="arrow-up-right"></i></a></div>

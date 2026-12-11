@@ -10,15 +10,15 @@ Deploy this directory on Vercel with the **Other** framework preset. The include
 
 ## Operator workflow
 
-The opening view is the 14 August 2025 Dubai reference decision. Use the date arrows to change the issue date. Inspect the calculation or test when an effective rainfall would erase the benefit. The payback field always shows the dry-outlook break-even day. The rain slider changes only the selected decision scenario.
+The opening view is the 14 August 2025 Dubai reference decision. Use the date arrows to change the issue date. Inspect projected dust loss, recoverable energy and the break-even day. Dust loss compares the waiting path with the same hourly reference kept dust-free, using the same inverter limit.
 
 In **Import data**, download the example CSV and open the column guide. Supply 7–732 complete UTC days with hourly expected clean DC kW, PM10, PM2.5, rainfall and recorded washes. Enter the block’s tariff, wash cost, operating voltage and inverter AC limit. Review its tilt, system losses, rain-reset threshold, initial soiling and wash efficiency. Select **Run analysis** to evaluate a fresh upload and open the decision immediately after the final complete day. Upload the updated full history as readings arrive. If all rows include the optional `rh_pct` field, the dew-cementation toggle becomes available. Editing an existing profile re-evaluates the selected date.
 
-Use **Inspect decision** for the engineering and economic calculation, a paired-string ampere cross-check, and a day-by-day CSV export. The history can export all dry signals through the selected date or just positive wash signals.
+Use **Inspect decision** for the engineering and economic calculation, a paired-string ampere cross-check, and a day-by-day CSV export. The history can export all recommendations through the selected date or just positive wash signals.
 
 ## Calculation
 
-The reference repeats a trailing seven-day mean hourly clean-power and particulate deposition profile. HSU transmission converts deposited mass to output loss. Each path clips AC output at the inverter. A wash is economic when incremental AC energy value exceeds the wash cost. The reference replay applies its own dry recommendations. Imported histories follow the recorded wash flags. A wash removes the configured fraction of accumulated mass. Effective rain clears both paths at the start of the selected forecast day.
+The reference repeats a trailing seven-day mean hourly clean-power and particulate deposition profile. HSU transmission converts deposited mass to output loss. Each path clips AC output at the inverter. A wash is economic when incremental AC energy value exceeds the wash cost. The reference replay applies its own recommendations. Imported histories follow the recorded wash flags. A wash removes the configured fraction of accumulated mass. Recorded precipitation is still used when reconstructing the historical dust state.
 
 The current readout is the difference in equivalent DC current at the peak hour of the mean reference-power profile with the configured operating voltage held constant. Operators can separately compare matched clean and soiled string readings in the decision detail. The Dubai case assumes 800 V for the current readout. Dispatch is advisory.
 

@@ -67,11 +67,14 @@ function forecast(mass, profile, settings, cementation = 0) {
   const ac = (dc, dust) => Math.min(settings.acLimit, dc * conversion * soilingRatio(dust));
   let deposition = 0;
   const cumulative = [0];
+  let dustLossKwh = 0;
   for (let d = 0; d < settings.horizon; d++) {
     let gain = 0;
     for (let h = 0; h < 24; h++) {
       deposition += profile.dust[h];
-      gain += ac(profile.dc[h], cleanMass + deposition) - ac(profile.dc[h], mass + deposition);
+      const wait = ac(profile.dc[h], mass + deposition);
+      gain += ac(profile.dc[h], cleanMass + deposition) - wait;
+      dustLossKwh += ac(profile.dc[h], 0) - wait;
     }
     cumulative.push(cumulative[d] + gain);
   }
@@ -80,7 +83,7 @@ function forecast(mass, profile, settings, cementation = 0) {
   const afterAmps = referenceKw * 1000 * soilingRatio(cleanMass) / settings.voltage;
   const cementationRisk = cementation >= 0.45 ? "High" : cementation >= 0.15 ? "Moderate" : "Low";
   return {
-    cumulative, referenceKw, beforeAmps, afterAmps, amps: afterAmps - beforeAmps,
+    cumulative, dustLossKwh, referenceKw, beforeAmps, afterAmps, amps: afterAmps - beforeAmps,
     dewHours7d: profile.dewHours7d, effectiveWashCost, effectiveWashRemoval, cementationRisk,
   };
 }
@@ -162,6 +165,7 @@ export function replay(dataset, settings, source = "reference") {
       record.washed = true; record.washCount++; record.washSpend += effectiveWashCost;
     }
     record.actualKwh = 0;
+    record.cleanKwh = 0;
     for (let i = first; i < first + 24; i++) {
       if ((source === "farm" || day < 7) && rows[i][4] === 1) {
         const { effectiveWashRemoval, effectiveWashCost } = effectiveWashParams(cementation, settings);
@@ -181,6 +185,7 @@ export function replay(dataset, settings, source = "reference") {
           cementation = Math.min(1, cementation + cementationRate * (0.25 + 0.75 * excess));
         }
       }
+      record.cleanKwh += Math.min(settings.acLimit, rows[i][0] * conversion);
       record.actualKwh += Math.min(settings.acLimit, rows[i][0] * conversion * soilingRatio(mass));
     }
   }

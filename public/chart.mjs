@@ -9,14 +9,14 @@ function scaleTop(max) {
   return { step, top: Math.ceil((max || 1) / step) * step };
 }
 
-export function drawForecast(el, record, settings, scenario, rainDay, mode) {
+export function drawForecast(el, record, settings, scenario, mode) {
   const isMoney = mode === "value";
-  const thresholdKwh = settings.tariff > 0 ? settings.washCost / settings.tariff : null;
+  const thresholdKwh = settings.tariff > 0 ? scenario.washCost / settings.tariff : null;
   const inMwh = Math.max(record.cumulative.at(-1), thresholdKwh || 0) >= 1000;
   const factor = isMoney ? settings.tariff : (inMwh ? .001 : 1);
   const unit = isMoney ? "AED" : (inMwh ? "MWh" : "kWh");
-  const threshold = isMoney ? settings.washCost : (thresholdKwh === null ? null : thresholdKwh * factor);
-  const values = record.cumulative.map((_, day) => record.cumulative[Math.min(day, scenario.dryDays)] * factor);
+  const threshold = isMoney ? scenario.washCost : (thresholdKwh === null ? null : thresholdKwh * factor);
+  const values = record.cumulative.map(kwh => kwh * factor);
   const horizon = values.length - 1;
   const { top, step } = scaleTop(Math.max(record.cumulative.at(-1) * factor, threshold || 0));
   const width = Math.max(170, Math.round(el.clientWidth));
@@ -39,11 +39,9 @@ export function drawForecast(el, record, settings, scenario, rainDay, mode) {
   const desc = "Day " + horizon + " projects " + num.format(values.at(-1)) + " " + unit +
     (threshold === null ? ". No energy break-even at zero tariff." : ". Wash break-even is " + num.format(threshold) + " " + unit + ".");
   const thresholdLine = threshold === null ? "" : '<path d="M' + left + ' ' + y(threshold) + 'H' + right + '" fill="none" stroke="#a57c3d" stroke-width="1.5" stroke-dasharray="6 4"/>';
-  const resetLine = rainDay === null ? "" : '<path d="M' + x(scenario.dryDays) + ' ' + upper + 'V' + lower + '" stroke="#748b73" stroke-dasharray="2 3"/>' +
-    tick(Math.min(right - 1, Math.max(left + 1, x(scenario.dryDays))), upper - 7, "Rain · day " + rainDay, scenario.dryDays < horizon / 2 ? "start" : "end");
   el.innerHTML = '<svg role="img" viewBox="0 0 ' + width + ' ' + height + '" aria-labelledby="forecast-title forecast-desc"><title id="forecast-title">Cumulative recovery in ' + unit + '</title><desc id="forecast-desc">' + desc + '</desc><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#8ab681" stop-opacity=".35"/><stop offset="1" stop-color="#b1d3a7" stop-opacity=".07"/></linearGradient></defs>' +
     grid.join("") + tick(0, 13, unit, "start", "axis-title") +
-    '<path fill="url(#area)" d="' + line + ' L' + right + ',' + lower + ' L' + left + ',' + lower + 'Z"/>' + thresholdLine + resetLine +
+    '<path fill="url(#area)" d="' + line + ' L' + right + ',' + lower + ' L' + left + ',' + lower + 'Z"/>' + thresholdLine +
     '<path d="' + line + '" stroke="#39734b" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>' +
     '<circle cx="' + right + '" cy="' + y(values.at(-1)) + '" r="4.5" fill="#39734b" stroke="white" stroke-width="2"/>' +
     '<g id="hover-point" visibility="hidden"><path stroke="#97a88f" stroke-dasharray="3 3"/><circle r="4" fill="#285d3c" stroke="white" stroke-width="2"/></g></svg><div class="tip" hidden></div>';

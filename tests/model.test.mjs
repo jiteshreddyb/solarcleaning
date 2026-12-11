@@ -143,3 +143,14 @@ test("an updated farm history and optional RH drive the next decision", () => {
   assert.throws(() => importHourly(humid.replace(/95$/, "101")), /rh_pct/);
   assert.throws(() => importHourly(humid.replace(/95$/, "")), /rh_pct/);
 });
+
+test("dust energy loss compares the waiting array with the same clipped clean reference", () => {
+  const rows = Array.from({ length: 168 }, () => [100, 0, 0, 0, 0]);
+  const data = { start: reference.start, rows };
+  const options = { ...defaults, initialMass: 1, acLimit: 100 };
+  const run = replay(data, options, "farm");
+  const issue = run.records.at(-1);
+  close(issue.dustLossKwh, issue.dry.energy);
+  close(run.records[0].cleanKwh - run.records[0].actualKwh, issue.dustLossKwh / options.horizon);
+  assert.equal(replay(data, { ...options, acLimit: 1 }, "farm").records.at(-1).dustLossKwh, 0);
+});
